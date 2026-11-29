@@ -1,0 +1,9 @@
+# Raw data (downloaded from the official source, too large for GitHub)
+data/raw/
+
+# DuckDB database files
+*.duckdb
+*.duckdb.wal
+
+# macOS system files
+.DS_Store
