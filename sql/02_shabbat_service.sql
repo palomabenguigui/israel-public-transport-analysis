@@ -87,3 +87,43 @@ FROM city_trips
 GROUP BY city
 ORDER BY weekday_trips DESC
 LIMIT 30;
+
+
+-- Which operators provide service during Shabbat in the exception cities?
+-- Confirms the hypotheses: service comes from operators serving Arab towns
+-- and East Jerusalem, plus limited Haifa-area service.
+WITH saturday_services AS (
+    SELECT service_id
+    FROM calendar
+    WHERE saturday = 1 AND start_date <= 20261219 AND end_date >= 20261219
+),
+trip_start AS (
+    SELECT trip_id, MIN(departure_time) AS start_time
+    FROM stop_times
+    GROUP BY trip_id
+),
+shabbat_trips AS (
+    -- Saturday trips that start before 17:00 (during Shabbat)
+    SELECT t.trip_id, t.route_id
+    FROM trips t
+    JOIN saturday_services ss ON t.service_id = ss.service_id
+    JOIN trip_start ts        ON ts.trip_id   = t.trip_id
+    WHERE ts.start_time < '17:00:00'
+),
+city_shabbat AS (
+    SELECT DISTINCT s.city, sh.trip_id, sh.route_id
+    FROM shabbat_trips sh
+    JOIN stop_times st     ON st.trip_id = sh.trip_id
+    JOIN stops_with_city s ON s.stop_id  = st.stop_id
+    WHERE s.city IN ('נצרת', 'ירושלים', 'חיפה', 'קרית ביאליק', 'עמק יזרעאל', 'מטה בנימין')
+)
+SELECT
+    c.city,
+    a.agency_name,
+    COUNT(DISTINCT c.route_id) AS routes,
+    COUNT(*)                   AS shabbat_trips
+FROM city_shabbat c
+JOIN routes r ON r.route_id  = c.route_id
+JOIN agency a ON a.agency_id = r.agency_id
+GROUP BY c.city, a.agency_name
+ORDER BY c.city, shabbat_trips DESC;
